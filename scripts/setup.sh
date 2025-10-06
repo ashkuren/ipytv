@@ -28,31 +28,13 @@ function create_venv() {
     echo "done"
 }
 
-function upgrade_pip() {
-    echo "upgrading pip..."
-    pip install --upgrade pip >/dev/null || abort "Failure while upgrading pip"
+function install_requirements() {
+    echo "installing python dependencies from pyproject.toml using uv..."
+    uv sync --extra test --extra deploy || abort "Failure while installing dependencies from pyproject.toml"
     echo "done"
 }
 
-function install_requirements() {
-    # shellcheck source=.venv/bin/activate
-    is_virtualenv || source "${PWD}/${VIRTUALENV_DIR}/bin/activate"
-    local requirement_files=''
-    requirement_files=$(find . -maxdepth 1 -name 'requirements*.txt')
-    for reqs in $requirement_files; do
-        echo "installing python dependencies from ${reqs}..."
-        pip install -r "${reqs}" >/dev/null || abort "Failure while installing dependencies from ${reqs}"
-        echo "done"
-    done
-}
-
 pushd "${my_dir}/.." >/dev/null || abort
-if is_virtualenv; then
-    echo "the current shell already runs a virtual environment. Skipping creation."
-else
-    create_venv
-fi
-upgrade_pip
 install_requirements
 popd >/dev/null || abort
 

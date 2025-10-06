@@ -4,7 +4,9 @@
 **/__pycache__
 **/.DS_Store
 dist/
+build/
+*.egg-info
 **/m3u_ipytv.egg-info
 **/.mypy_cache/
-pkgdata.txt
+.pytest_cache/
 out/

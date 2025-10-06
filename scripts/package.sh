@@ -21,39 +21,29 @@ function installation_test() {
     # shellcheck disable=SC2155
     local TEMP_DIR=$(mktemp -dt)
     [[ -z "$TEMP_DIR" ]] && abort "Failure while creating a temporary directory (${TEMP_DIR})"
-    python -m venv "${TEMP_DIR}/.testvenv" || abort "Failure while creating virtual environment (.testvenv)"
+    # Use uv to create a venv and install the package
+    uv venv "${TEMP_DIR}/.testvenv" || abort "Failure while creating virtual environment (.testvenv)"
     source "${TEMP_DIR}/.testvenv/bin/activate" || abort "Failure while activating the test virtual environment"
-    pip install --upgrade pip || abort "Failure while upgrading pip"
-    pip install -r requirements-deploy.txt || abort "Failure while installing deploy requirements"
-    pip install "${DIST_DIR}/${PACKAGE_PREFIX}-${PACKAGE_VERSION}.tar.gz" || abort "Failure while installing the package"
+    uv pip install "${DIST_DIR}/${PACKAGE_PREFIX}-${PACKAGE_VERSION}.tar.gz[deploy]" || abort "Failure while installing the package"
     # shellcheck disable=SC2155
-    local SHOW_OUTPUT=$(pip show "${APP_NAME}")
+    local SHOW_OUTPUT=$(uv pip show "${APP_NAME}")
     echo "$SHOW_OUTPUT" | grep -q "Version: ${PACKAGE_VERSION}" || abort "Package is not installed"
     deactivate
     rm -rf "${TEMP_DIR}"
 }
 
-function build_pkgdata() {
-    if [[ -z "${APP_NAME}" || -z "${PACKAGE_VERSION}" ]]; then
-        abort "Missing one or more mandatory variables"
-    fi
-    cat >"${PKGDATA_FILE}" << HEREDOC
-# Auto-generated file. Do not edit.
-package.name=${PACKAGE_PREFIX}
-package.version=${PACKAGE_VERSION}
-HEREDOC
+function get_package_version() {
+    # Read version from pyproject.toml
+    grep -E '^version = ' pyproject.toml | sed 's/version = "\(.*\)"/\1/'
 }
 
 REPO_DIR=$(realpath "${my_dir}/..")
-export PACKAGE_VERSION=${VERSION}
-if [[ $1 == '--test' ]]; then
-    export PACKAGE_VERSION=${TEST_VERSION}
-fi
+# Always use version from pyproject.toml
+export PACKAGE_VERSION=$(get_package_version)
 pushd "${REPO_DIR}" >/dev/null || abort
 cleanup
-build_pkgdata
-python -m build --no-isolation --sdist || abort "Failure while building the package"
-twine check "${DIST_DIR}/*" || abort "twine reported an error"
+uv build --sdist || abort "Failure while building the package"
+uv run twine check "${DIST_DIR}/*" || abort "twine reported an error"
 installation_test
 popd >/dev/null || abort
 
